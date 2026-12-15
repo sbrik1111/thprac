@@ -57,6 +57,7 @@ enum THGameID {
     ID_TH19,
     ID_TH20,
     ID_TH06NC,
+    ID_TH06C,
     ID_TH_MAX,
 };
 
@@ -130,6 +131,7 @@ enum ThVersionArrOffset {
     VER_TH19_V1_10C,
     VER_TH20,
     VER_TH06NC,
+    VER_TH06C,
     VER_MAX,
 };
 
@@ -144,6 +146,8 @@ bool IdentifyKnownGame(THKnownGame& out, uint16_t (&outOepCode)[10], const uint8
 bool IdentifyKnownGame(THKnownGame& out, uint16_t (&outOepCode)[10], const wchar_t* fn, ExeInfo* outInfo);
 
 THGameID ParseExeName(const wchar_t* name, size_t name_len);
+// Steam x64 TH06 ports driven by the bundled x64 bridge instead of thprac's own injection.
+constexpr bool IsTH06X64(THGameID id) { return id == ID_TH06NC || id == ID_TH06C; }
 
 #define METRO_HASH_FORMAT "{ 0x%04x, 0x%04x, 0x%04x, 0x%04x }"
 #define METRO_HASH_ARGS(h) (h)[0], (h)[1], (h)[2], (h)[3]

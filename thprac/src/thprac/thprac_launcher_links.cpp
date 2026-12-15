@@ -167,7 +167,7 @@ int EditLinkUI(char* linkEditTitleBuf, char* linkEditLinkBuf, bool& linkNameWarn
 void LauncherLinksMain(LauncherState* state) {
     auto& style = ImGui::GetStyle();
     if (ImGui::Button(S(TH06NC_PROJECT_PAGE)))
-        ShellExecuteA(Gui::ImplWin32GetHwnd(), "open", THPRAC_FORK_REPOSITORY, nullptr, nullptr, SW_SHOW);
+        ShellExecuteA(Gui::ImplWin32GetHwnd(), "open", THPRAC_FORK_HOME, nullptr, nullptr, SW_SHOW);
     ImGui::SameLine();
     if (ImGui::Button(S(TH06NC_RELEASES)))OpenReleasePage(Gui::ImplWin32GetHwnd());
     ImGui::SameLine();

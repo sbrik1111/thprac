@@ -1,7 +1,7 @@
 # Contributing to thprac-th06nc
 
 This is an unofficial thprac fork. Report NC issues at
-https://github.com/zxxsmart/thprac-th06nc/issues and include the fork version,
+https://github.com/sbrik1111/thprac/issues and include the fork version,
 game version, language, selected stage/attack and steps to reproduce.
 
 Do not attach game executables, extracted game archives, credentials or private

@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.5.0 — 2026-12-15
+
+- Original EoSD: practice ports of HSiFS's "Hidden Breezy Cherry Blossom" and "Hidden Perfect Summer Ice", ISC's "Fitful Nightmare" and New Classic's three Extra spells.
+- New Classic: fix the Grudge Bow BGM option playing the wrong track.
+- Rewind a replay by holding Shot + Skip. Replays only: not in live play or after taking over.
+- vpatch / OpenInputLagPatch: the replay speed keys move to S (slow) and Q (fast) only while playing live from a replay or rewinding.
+
+## 1.4.1 — 2026-12-11
+
+- Support the 2026-12-10 New Classic update (build 27253772). Build 25306795 is no longer supported.
+- Replays recorded before the update play as plain replays, without their practice settings, and are no longer listed as AutoMiss replays.
+
+## 1.4.0 — 2026-12-08
+
+- Add a practice port of UFO's Grudge Bow "The Bow of Genzanmi Yorimasa" (P1–P4, Rage) to New Classic and original EoSD.
+
+## 1.3.0 — 2026-11-25
+
+- Original EoSD and UFO: add the New Classic practice features (retry on hit / section clear, clear rates, replay takeover, "Back 5 seconds", "5 s before next miss", AutoMiss replays). UFO replay seeking needs the game started from thprac.
+- vpatch / OpenInputLagPatch no longer slow down or speed up play taken over from a replay.
+- Japanese UI: fix the AutoMiss list's arrow and stage column.
+
+## 1.2.0 — 2026-11-22
+
+- Support the Steam Classic edition (th06c.exe) with the same practice features as New Classic ("TH06C" in the launcher).
+- Fix two launcher windows opening with "Run thprac as administrator".
+
+## 1.1.1 — 2026-09-25
+
+- Support the 2026-09-24 New Classic update (build 25306795).
+- Pause menu: Retry first; "Retry on hit" and "Retry on section clear" options.
+- Replays: "Take over here", "Retry from takeover", "Back 5 seconds" and "5 s before next miss".
+- "Save replay on miss" and the AutoMiss list (Shift on the replay screen).
+- Tab tracker with per-section clear rates.
+- Overlay menus work with a controller.
+
 ## 1.1.0 — 2026-09-14
 
 - Add optional experimental low-latency display for New Classic, independent of practice features; support Borderless/Window and retain native game speed and replay compatibility.

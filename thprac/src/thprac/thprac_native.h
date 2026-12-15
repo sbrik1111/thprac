@@ -6,9 +6,11 @@
 #include "thprac_gui_locale.h"
 namespace THPrac {
 // Cross-bitness is handled by a companion built from this same source tree.
-inline bool LaunchTH06NC(bool practice, DWORD attachPid = 0, bool lowLatency = false) {
+// classic: the Steam Classic build (th06c.exe) instead of New Classic (th06nc.exe).
+inline bool LaunchTH06NC(bool practice, DWORD attachPid = 0, bool lowLatency = false, bool classic = false) {
     if (!practice && !attachPid && !lowLatency)
-        return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", L"steam://rungameid/4659620", nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+        return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open",
+            classic ? L"steam://rungameid/4924840" : L"steam://rungameid/4659620", nullptr, nullptr, SW_SHOWNORMAL)) > 32;
     std::wstring helper;
     if (NativeBundle::Present()) {
         if (!NativeBundle::Prepare(helper)) {
@@ -26,6 +28,7 @@ inline bool LaunchTH06NC(bool practice, DWORD attachPid = 0, bool lowLatency = f
         (attachPid ? L"--attach " + std::to_wstring(attachPid) : L"--steam") +
         L" --language " + std::to_wstring(Gui::LocaleGet());
     if(lowLatency)command += L" --low-latency";
+    if(classic)command += L" --classic";
     if(!practice)command += L" --no-practice";
     STARTUPINFOW startup{sizeof(startup)};
     startup.dwFlags = STARTF_USESHOWWINDOW;

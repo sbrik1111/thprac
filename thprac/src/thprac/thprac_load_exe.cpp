@@ -216,7 +216,7 @@ const THGameVersion* CheckOngoingGameByPID(DWORD pid, uintptr_t* pOutBase, HANDL
         DWORD length = DWORD(std::size(path));
         if (!QueryFullProcessImageNameW(hProc, 0, path, &length)) return nullptr;
         const auto* version = IdentifyExe(path, nullptr);
-        return version && version->gameId == ID_TH06NC ? version : nullptr;
+        return version && IsTH06X64(version->gameId) ? version : nullptr;
     }
 
     uintptr_t base = GetProcessModuleBase(hProc);
@@ -305,7 +305,7 @@ bool ApplyToProcById(DWORD pid) {
     auto* sig = THPrac::CheckOngoingGameByPID(pid, &base, &hProc);
     defer(if (hProc) CloseHandle(hProc));
     if (sig) {
-        if (sig->gameId == ID_TH06NC) return LaunchTH06NC(true, pid);
+        if (IsTH06X64(sig->gameId)) return LaunchTH06NC(true, pid, false, sig->gameId == ID_TH06C);
         if (!WriteTHPracSig(hProc, base) || !LoadSelf(hProc)) {
             //fprintf(stderr, "Error: failed to inject into PID %d\n", pid);
             return false;
@@ -326,20 +326,21 @@ bool FindAndAttach(bool prompt_if_no_game, bool prompt_if_yes_game, THGameID gam
         const THGameVersion* gameSig = CheckOngoingGameByPID(proc->UniqueProcessId, &base, &hProc);
         defer(if (hProc) CloseHandle(hProc));
 
-        if (!gameSig || (!gameSig->initFunc && gameSig->gameId != ID_TH06NC) ||
+        if (!gameSig || (!gameSig->initFunc && !IsTH06X64(gameSig->gameId)) ||
             (requiredGameID != ID_UNKNOWN && gameSig->gameId != requiredGameID)) {
             return false;
         }
         if (prompt_if_yes_game) {
             hasPrompted = true;
-            const char* title = gameSig->gameId == ID_TH06NC ? S(TH06NC_TITLE) : gThGameStrs[gameSig->gameId];
+            const char* title = gameSig->gameId == ID_TH06NC ? S(TH06NC_TITLE)
+                : gameSig->gameId == ID_TH06C ? S(TH06C_TITLE) : gThGameStrs[gameSig->gameId];
             int choice = log_mboxf(0, MB_YESNO, S(THPRAC_PR_APPLY), S(THPRAC_PR_ASK_ATTACH), title);
             if (choice != IDYES) {
                 return false;
             }
         }
-        const bool applied = gameSig->gameId == ID_TH06NC
-            ? LaunchTH06NC(true, proc->UniqueProcessId)
+        const bool applied = IsTH06X64(gameSig->gameId)
+            ? LaunchTH06NC(true, proc->UniqueProcessId, false, gameSig->gameId == ID_TH06C)
             : WriteTHPracSig(hProc, base) && LoadSelf(hProc);
         if (applied) {
             if (prompt_if_yes_game) {
@@ -356,7 +357,7 @@ bool FindAndAttach(bool prompt_if_no_game, bool prompt_if_yes_game, THGameID gam
     };
 
     // NC does not have to expose one of the original games' named mutexes.
-    if (gameID == ID_UNKNOWN || gameID == ID_TH06NC || CheckIfAnyGame()) {
+    if (gameID == ID_UNKNOWN || IsTH06X64(gameID) || CheckIfAnyGame()) {
         ULONG bufLen = 0;
         NtQuerySystemInformation(SystemProcessInformation, nullptr, 0, &bufLen);
         LPVOID buf = VirtualAlloc(nullptr, bufLen, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);

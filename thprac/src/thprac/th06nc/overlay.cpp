@@ -16,20 +16,24 @@ constinit HotkeyChords hotkeys{};
 namespace THPrac::TH06NC {
 using namespace TH06;
 THPracParam thPracParam{};
+// Classic keeps TH06's 640x480 layout (playfield at x=32, HUD on the right);
+// a wider window shows it centered. NC centers its 384-wide playfield.
+float GameLeft() { return IsClassic()?std::max(0.0f,(ImGui::GetIO().DisplaySize.x-640.0f)*0.5f):0.0f; }
 const char** SectionNames(int difficulty) {
     static std::array<const char*,SectionNameCount> names{};
-    const th_glossary_t added[]={TH06NC_FRAGILE_WING,TH06NC_CREEPING_BLOODSTAIN,TH06NC_DANMAKU_HEART};
+    const th_glossary_t added[]={TH06NC_FRAGILE_WING,TH06NC_CREEPING_BLOODSTAIN,TH06NC_DANMAKU_HEART,TH06NC_GENZANMI_BOW};
     auto locale=Gui::LocaleGet();
     for(int i=0;i<OriginalSectionNameCount;++i) {
         names[i]=th_sections_str[locale][difficulty][i];
-        if(locale!=LOCALE_ZH_CN) {
+        // NC renamed spells in its English/Japanese text; Classic keeps the originals.
+        if(locale!=LOCALE_ZH_CN&&!IsClassic()) {
             const auto* original=th_sections_str[LOCALE_JA_JP][difficulty][i];
             for(const auto& spell:SpellNames) {
                 if(original&&strcmp(original,spell.originalJapanese)==0){names[i]=S(spell.localized);break;}
             }
         }
     }
-    for(int i=0;i<3;++i)names[OriginalSectionNameCount+i]=S(added[i]);
+    for(int i=0;i<4;++i)names[OriginalSectionNameCount+i]=S(added[i]);
     return names.data();
 }
 #include "practice_ui.inl"
@@ -58,6 +62,12 @@ public:
     THAdvanced(){SetTitle("Advanced Options");SetFade(0.8f,0.8f);SetItemWidth(-1);}
     void OnPreUpdate() override {
         const auto display = ImGui::GetIO().DisplaySize;
+        if(IsClassic()) {
+            // Lower part of the HUD, right of the playfield.
+            SetPos(GameLeft() + 424.0f, display.y - 120.0f);
+            SetSize(206.0f, 110.0f);
+            return;
+        }
         // Fit inside the left margin beside the centered 384-wide pause menu.
         const float width = std::clamp((display.x - 384.0f) * 0.5f - 20.0f, 100.0f, 220.0f);
         SetPos(10.0f, display.y - 120.0f);
@@ -70,6 +80,121 @@ public:
         *fps=PracticeFps();if(fps())SetPracticeFps(*fps);
     }
 };
+// Upstream TH06 tracker, in the empty margin left of NC's centered playfield.
+void DrawTracker(float displayWidth) {
+    constexpr th_glossary_t difficulties[]={TH_TRACKER_EASY,TH_TRACKER_NORMAL,TH_TRACKER_HARD,TH_TRACKER_LUNATIC,TH_TRACKER_EXTRA};
+    constexpr th_glossary_t shots[]={TH_TRACKER_REIMU_A,TH_TRACKER_REIMU_B,TH_TRACKER_MARISA_A,TH_TRACKER_MARISA_B};
+    // Centered in the left margin, between the Backspace panel above and the F11 panel below.
+    // Classic: in the HUD, where upstream TH06 shows it.
+    const float marginCenter=(displayWidth-384.0f)*0.25f;
+    ImGui::SetNextWindowSize({200.0f,0.0f});
+    // Below the score/lives/power block, over the logo area of the HUD.
+    if(IsClassic())ImGui::SetNextWindowPos({GameLeft()+530.0f,300.0f},ImGuiCond_Always,{0.5f,0.0f});
+    else ImGui::SetNextWindowPos({std::max(marginCenter,110.0f),260.0f},ImGuiCond_Always,{0.5f,0.5f});
+    ImGui::SetNextWindowBgAlpha(0.75f);
+    ImGui::Begin("Tracker",nullptr,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|
+        ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|
+        ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav);
+    char buf[64]{};
+    snprintf(buf,sizeof(buf),"%s (%s)",S(difficulties[std::clamp(MenuDifficulty(),0,4)]),S(shots[std::clamp(MenuShot(),0,3)]));
+    ImGui::SetCursorPosX(ImGui::GetWindowSize().x*0.5f-ImGui::CalcTextSize(buf).x*0.5f);
+    ImGui::TextUnformatted(buf);
+    if(ImGui::BeginTable("Tracker table",2)) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();ImGui::TextUnformatted(S(TH_TRACKER_MISS));
+        ImGui::TableNextColumn();ImGui::Text("%d",TrackerMisses());
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();ImGui::TextUnformatted(S(TH_TRACKER_BOMB));
+        ImGui::TableNextColumn();ImGui::Text("%d",TrackerBombs());
+        ImGui::EndTable();
+    }
+    uint32_t rate[4];
+    if(TrackerClearRate(rate)) {
+        ImGui::Separator();
+        ImGui::TextUnformatted(S(TH06NC_TRACKER_CLEARS));
+        if(ImGui::BeginTable("Clear rate",2)) {
+            const th_glossary_t labels[]={TH06NC_TRACKER_SESSION,TH06NC_TRACKER_TOTAL};
+            ImGui::TableSetupColumn("##label",ImGuiTableColumnFlags_WidthFixed,
+                std::max(ImGui::CalcTextSize(S(labels[0])).x,ImGui::CalcTextSize(S(labels[1])).x));
+            ImGui::TableSetupColumn("##value");
+            for(int i=0;i<2;++i) {
+                uint32_t clears=rate[i*2],attempts=rate[i*2+1];
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();ImGui::TextUnformatted(S(labels[i]));
+                ImGui::TableNextColumn();
+                if(attempts)ImGui::Text("%u/%u (%.1f%%)",clears,attempts,100.0*clears/attempts);
+                else ImGui::Text("%u/%u (-)",clears,attempts);
+            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::End();
+}
+// Name of the practice section a replay started from.
+std::string SectionLabel(const AutoMissInfo& e) {
+    char buf[160];
+    if(e.section>=10000)snprintf(buf,sizeof(buf),"%s #%d",S(TH_STAGE_PORTION),e.section%100);
+    else if(IsExtraAppendedSpell(e.section))return SectionNames(std::clamp(e.difficulty,0,3))[OriginalSectionNameCount+e.section-FragileWing];
+    else if(e.section>0&&e.section<OriginalSectionNameCount) {
+        auto name=SectionNames(std::clamp(e.difficulty,0,3))[e.section];
+        return name?name:"";
+    } else snprintf(buf,sizeof(buf),"%s (%s %d)",S(TH06NC_AUTOMISS_FROM_START),S(TH_FRAME),e.frame);
+    return buf;
+}
+// AutoMiss list opened from the replay menu; selection is driven on the game thread.
+void DrawAutoMiss(ImVec2 display) {
+    constexpr th_glossary_t difficulties[]={TH_TRACKER_EASY,TH_TRACKER_NORMAL,TH_TRACKER_HARD,TH_TRACKER_LUNATIC,TH_TRACKER_EXTRA};
+    constexpr th_glossary_t shots[]={TH_TRACKER_REIMU_A,TH_TRACKER_REIMU_B,TH_TRACKER_MARISA_A,TH_TRACKER_MARISA_B};
+    int selected=0;
+    const auto& entries=AutoMissEntries(selected);
+    int deleteState=AutoMissDeleteState();
+    auto keys=S(deleteState==2?TH06NC_AUTOMISS_DELETE_CONFIRM:deleteState==1?TH06NC_AUTOMISS_DELETE_KEYS:TH06NC_AUTOMISS_KEYS);
+    const float width=std::min(display.x-40.0f,620.0f);
+    ImGui::SetNextWindowPos({display.x*0.5f,240.0f},ImGuiCond_Always,{0.5f,0.5f});
+    ImGui::SetNextWindowSize({width,0.0f});
+    ImGui::SetNextWindowBgAlpha(0.9f);
+    ImGui::Begin("##nc_automiss",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoInputs|
+        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav);
+    ImGui::TextUnformatted(S(TH06NC_AUTOMISS_TITLE));
+    ImGui::SameLine(width-ImGui::CalcTextSize(keys).x-16.0f);
+    if(deleteState==2)ImGui::TextColored({1,0.4f,0.4f,1},"%s",keys);
+    else ImGui::TextDisabled("%s",keys);
+    ImGui::Separator();
+    if(entries.empty())ImGui::TextUnformatted(S(TH06NC_AUTOMISS_EMPTY));
+    constexpr int Rows=14;
+    int first=std::clamp(selected-Rows/2,0,std::max(0,int(entries.size())-Rows));
+    auto deleteLabel=S(TH06NC_AUTOMISS_DELETE),sureLabel=S(TH06NC_AUTOMISS_DELETE_SURE);
+    const auto& style=ImGui::GetStyle();
+    float buttonWidth=std::max(ImGui::CalcTextSize(deleteLabel).x,ImGui::CalcTextSize(sureLabel).x)+style.FramePadding.x*2;
+    if(!entries.empty()&&ImGui::BeginTable("##nc_automiss_rows",5)) {
+        ImGui::TableSetupColumn("##date",ImGuiTableColumnFlags_WidthFixed,ImGui::CalcTextSize("0000-00-00 00:00:00").x);
+        ImGui::TableSetupColumn("##stage",ImGuiTableColumnFlags_WidthFixed,ImGui::CalcTextSize((std::string(S(TH_STAGE))+" 0").c_str()).x);
+        ImGui::TableSetupColumn("##section");
+        ImGui::TableSetupColumn("##type",ImGuiTableColumnFlags_WidthFixed,ImGui::CalcTextSize("Lunatic (ReimuA)").x+8.0f);
+        ImGui::TableSetupColumn("##delete",ImGuiTableColumnFlags_WidthFixed,buttonWidth);
+        for(int i=first;i<std::min(int(entries.size()),first+Rows);++i) {
+            const auto& e=entries[i];
+            ImGui::TableNextRow();
+            // While the delete button is selected, dim the row so the button stands out.
+            if(i==selected)ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0,ImGui::GetColorU32({0.26f,0.59f,0.98f,deleteState?0.25f:0.6f}));
+            ImGui::TableNextColumn();ImGui::TextUnformatted(e.date);
+            ImGui::TableNextColumn();ImGui::Text("%s %d",S(TH_STAGE),e.stage);
+            ImGui::TableNextColumn();ImGui::TextUnformatted(SectionLabel(e).c_str());
+            ImGui::TableNextColumn();ImGui::Text("%s (%s)",S(difficulties[e.stage==7?4:std::clamp(e.difficulty,0,3)]),S(shots[std::clamp(e.shot,0,3)]));
+            ImGui::TableNextColumn();
+            bool focused=i==selected&&deleteState;
+            ImVec4 color=focused?ImVec4{0.85f,0.2f,0.2f,deleteState==2?1.0f:0.8f}:ImVec4{0.4f,0.4f,0.4f,0.35f};
+            ImGui::PushStyleColor(ImGuiCol_Button,color);ImGui::PushStyleColor(ImGuiCol_ButtonHovered,color);ImGui::PushStyleColor(ImGuiCol_ButtonActive,color);
+            ImGui::PushStyleColor(ImGuiCol_Text,focused?ImVec4{1,1,1,1}:style.Colors[ImGuiCol_TextDisabled]);
+            ImGui::PushID(i);
+            ImGui::Button(focused&&deleteState==2?sureLabel:deleteLabel,{buttonWidth,0});
+            ImGui::PopID();ImGui::PopStyleColor(4);
+        }
+        ImGui::EndTable();
+    }
+    if(entries.size()>size_t(Rows))ImGui::TextDisabled("%d / %d",selected+1,int(entries.size()));
+    ImGui::End();
+}
 namespace {
 using PresentFn = HRESULT (STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
 PresentFn originalPresent{};
@@ -84,7 +209,7 @@ std::unique_ptr<THGuiPrac> practice;
 std::unique_ptr<THOverlay> overlay;
 std::unique_ptr<THAdvanced> advanced;
 std::unique_ptr<THPauseMenu> pause;
-bool pauseWanted{};
+bool pauseWanted{},pauseReplay{},pauseTakenOver{};
 int pauseAction{};
 bool wanted{}, opened{};
 bool quickWanted{}, advancedWanted{}, inputHooked{};
@@ -93,6 +218,9 @@ uint16_t uiInput{}, uiPrevious{}, uiRepeat{};
 DisplayState previousDisplayState=DisplayState::Off;
 ULONGLONG displayNoticeUntil{};
 
+// Replay notices: NC's left margin, Classic's HUD just above the tracker.
+float NoticeX() { return IsClassic()?GameLeft()+424.0f:10.0f; }
+float NoticeY() { return IsClassic()?296.0f:350.0f; }
 bool NumericInputActive()
 {
     return (wanted || pauseWanted || advancedWanted) && guiContext &&
@@ -108,8 +236,15 @@ HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap, UINT interval, UINT flag
         previousDisplayState=displayState;
     }
     bool displayNotice=displayState==DisplayState::Unavailable && GetTickCount64()<displayNoticeUntil;
-    if(!PracticeActive()){quickWanted=false;advancedWanted=false;pauseWanted=false;}
-    if (!wanted && !opened && !quickWanted && !advancedWanted && !pauseWanted && !inputHooked && !displayNotice) return PresentFrame(swap, interval, flags);
+    if(!PracticeActive()){quickWanted=false;advancedWanted=false;}
+    if(!PauseAvailable())pauseWanted=false;
+    bool tracker=TrackerShown();
+    int takeover=PauseAvailable()?ReplayTakeoverState():0;
+    int rewound=ReplayRewindState();
+    bool noMiss=NoMoreMissNotice();
+    int saveNotice=ReplaySaveNotice();
+    bool autoMiss=AutoMissOpen()||AutoMissHint();
+    if (!wanted && !opened && !quickWanted && !advancedWanted && !pauseWanted && !inputHooked && !displayNotice && !tracker && !takeover && !rewound && !noMiss && !saveNotice && !autoMiss) return PresentFrame(swap, interval, flags);
     DXGI_SWAP_CHAIN_DESC desc{};
     if (FAILED(swap->GetDesc(&desc))) return PresentFrame(swap, interval, flags);
     auto previousContext = ImGui::GetCurrentContext();
@@ -171,14 +306,16 @@ HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap, UINT interval, UINT flag
         ImGui::GetIO().MouseDrawCursor=false;
         if(inputHooked){Gui::ImplWin32UnHookWndProc();inputHooked=false;}
     }
-    if(!anyVisible && !displayNotice) {
+    if(!anyVisible && !displayNotice && !tracker && !takeover && !rewound && !noMiss && !saveNotice && !autoMiss) {
         ImGui::SetCurrentContext(previousContext);
         return PresentFrame(swap, interval, flags);
     }
     auto native = *reinterpret_cast<uint16_t*>(imageBase + Rva::Input);
     auto prev = *reinterpret_cast<uint16_t*>(imageBase + Rva::PreviousInput);
-    uiInput = (native & 0xf4) | ((native & 0x100) ? 1 : 0);
-    uiPrevious = (prev & 0xf4) | ((prev & 0x100) ? 1 : 0);
+    // Confirm is the menu decide bit (0x100) or shot (0x1); controllers only set shot.
+    constexpr uint16_t confirm = 0x101, cancel = 0x202;
+    uiInput = (native & 0xf4) | ((native & confirm) ? 1 : 0);
+    uiPrevious = (prev & 0xf4) | ((prev & confirm) ? 1 : 0);
     uiRepeat = *reinterpret_cast<uint16_t*>(imageBase + Rva::InputRepeat);
     auto& io = ImGui::GetIO();
     // NC hides the OS cursor. Draw it in the same scaled coordinate space as
@@ -200,13 +337,64 @@ HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap, UINT interval, UINT flag
     ImGui::NewFrame();
     if(wanted)practice->Update();
     if(pauseWanted){
-        pause->SetPos((io.DisplaySize.x-384.0f)*0.5f,16.0f);
+        pause->SetMode(pauseReplay,pauseTakenOver);
+        pause->SetPos(IsClassic()?GameLeft()+32.0f:(io.DisplaySize.x-384.0f)*0.5f,16.0f);
         pauseAction=pause->PMState();
         pause->Update();
         if(pauseAction)pauseWanted=false;
     }
     if(quickWanted){overlay->Open();overlay->Update();}else overlay->Close();
     if(advancedWanted){advanced->Open();advanced->Update();}else advanced->Close();
+    if(tracker)DrawTracker(io.DisplaySize.x);
+    if(saveNotice) {
+        // Bottom of the right-hand panel, above the frame-rate counter.
+        ImGui::SetNextWindowPos({IsClassic()?GameLeft()+630.0f:io.DisplaySize.x-10.0f,440.0f},ImGuiCond_Always,{1.0f,1.0f});
+        ImGui::SetNextWindowBgAlpha(0.75f);
+        if(ImGui::Begin("##nc_replay_saved",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_AlwaysAutoResize|
+            ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav)) {
+            if(saveNotice==1)ImGui::TextColored({0,1,0,1},"%s (AutoMiss)",S(TH06NC_AUTO_SAVED));
+            else ImGui::TextColored({1,0.4f,0.4f,1},"%s",S(TH06NC_AUTO_SAVE_FAILED));
+        }
+        ImGui::End();
+    }
+    if(AutoMissHint()) {
+        ImGui::SetNextWindowPos({io.DisplaySize.x*0.5f,470.0f},ImGuiCond_Always,{0.5f,1.0f});
+        ImGui::SetNextWindowBgAlpha(0.75f);
+        if(ImGui::Begin("##nc_automiss_hint",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_AlwaysAutoResize|
+            ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav))
+            ImGui::TextUnformatted(S(TH06NC_AUTOMISS_HINT));
+        ImGui::End();
+    }
+    if(AutoMissOpen())DrawAutoMiss(io.DisplaySize);
+    constexpr auto passive=ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoSavedSettings|
+        ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav;
+    if(takeover==1) {
+        // Hide the fast-forward entirely behind an opaque cover.
+        ImGui::SetNextWindowPos({0,0});ImGui::SetNextWindowSize(io.DisplaySize);ImGui::SetNextWindowBgAlpha(1.0f);
+        ImGui::Begin("##nc_rewind_cover",nullptr,passive);
+        ImGui::End();
+    } else if(takeover==2) {
+        // Bottom of the left margin, above the F11 panel.
+        ImGui::SetNextWindowPos({NoticeX(),NoticeY()},ImGuiCond_Always,{0.0f,1.0f});
+        ImGui::SetNextWindowBgAlpha(0.75f);
+        if(ImGui::Begin("##nc_takeover",nullptr,passive|ImGuiWindowFlags_AlwaysAutoResize))
+            ImGui::TextColored({0,1,0,1},"%s",S(TH06NC_TAKEOVER_ACTIVE));
+        ImGui::End();
+    }
+    if(rewound) {
+        // Same place as the takeover notice; the two never show together.
+        ImGui::SetNextWindowPos({NoticeX(),NoticeY()},ImGuiCond_Always,{0.0f,1.0f});
+        ImGui::SetNextWindowBgAlpha(0.75f);
+        if(ImGui::Begin("##nc_replay_rewind",nullptr,passive|ImGuiWindowFlags_AlwaysAutoResize))
+            ImGui::TextColored({1,1,0,1},"%s",S(rewound==2?TH06NC_REPLAY_REWIND_START:TH06NC_REPLAY_REWINDING));
+        ImGui::End();
+    } else if(noMiss) {
+        ImGui::SetNextWindowPos({NoticeX(),NoticeY()},ImGuiCond_Always,{0.0f,1.0f});
+        ImGui::SetNextWindowBgAlpha(0.75f);
+        if(ImGui::Begin("##nc_no_next_miss",nullptr,passive|ImGuiWindowFlags_AlwaysAutoResize))
+            ImGui::TextColored({1,1,0,1},"%s",S(TH06NC_NO_NEXT_MISS));
+        ImGui::End();
+    }
     if(displayNotice) {
         ImGui::SetNextWindowPos({12,468},ImGuiCond_Always,{0,1});
         ImGui::SetNextWindowSize({std::min(480.0f,io.DisplaySize.x-24.0f),0},ImGuiCond_Always);
@@ -217,14 +405,14 @@ HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap, UINT interval, UINT flag
         ImGui::End();
     }
     if (wanted && ++openingFrames > 12 && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) {
-        if ((native & 0x100) && !(prev & 0x100) && (!ImGui::IsAnyItemActive() || NumericInputActive())) {
+        if ((native & confirm) && !(prev & confirm) && (!ImGui::IsAnyItemActive() || NumericInputActive())) {
             // Numeric widgets have already applied this frame's edits. Z also
             // confirms them and starts practice without an extra focus change.
             ImGui::ClearActiveID();
             practice->State(3);
             action = 1;
             wanted = false;
-        } else if ((native & 0x200) && !(prev & 0x200) && !ImGui::IsAnyItemActive()) {
+        } else if ((native & cancel) && !(prev & cancel) && !ImGui::IsAnyItemActive()) {
             action = 2;
             wanted = false;
         }
@@ -263,7 +451,7 @@ HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap, UINT interval, UINT flag
 }
 }
 THGuiPrac& PracticeUi(){return *practice;}
-void OpenPause(){pauseWanted=true;pauseAction=0;}
+void OpenPause(bool replay,bool takenOver){pauseReplay=replay;pauseTakenOver=takenOver;pauseWanted=true;pauseAction=0;}
 void ClosePause(){pauseWanted=false;}
 int TakePauseAction(){int result=pauseAction;pauseAction=0;return result;}
 void OpenPractice() { wanted = true; action = 0; }

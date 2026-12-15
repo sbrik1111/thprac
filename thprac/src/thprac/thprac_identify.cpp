@@ -390,8 +390,13 @@ constexpr const THGameVersion gGameVersions[] = {
     },
     {
         .gameId = ID_TH06NC,
-        .exeInfo = { .timeStamp = 1788754577, .textSize = 2878464 },
-        .oepCode = { 0xc209, 0x6aae, 0x00ab, 0x4442, 0x0d45, 0x82c5, 0xae6f, 0xb632, 0xb6b6, 0x8686 }
+        .exeInfo = { .timeStamp = 1789411850, .textSize = 3095552 },
+        .oepCode = { 0xc209, 0x6aae, 0x30ab, 0x4442, 0x0d45, 0x82c5, 0xae6f, 0xb632, 0xb6b6, 0x8686 }
+    },
+    {
+        .gameId = ID_TH06C,
+        .exeInfo = { .timeStamp = 1789412013, .textSize = 2856960 },
+        .oepCode = { 0xc209, 0x6aae, 0xc0ab, 0x4442, 0x0d45, 0x82c5, 0xae6f, 0xb632, 0xb6b6, 0x8686 }
     }
 };
 
@@ -781,6 +786,7 @@ const char* gThGameStrs[] = {
     "th19",
     "th20",
     "th06nc",
+    "th06c",
 };
 
 ExeInfo GetExeInfo(const uint8_t* mod, size_t len) {
@@ -979,6 +985,9 @@ bool IdentifyKnownGame(THKnownGame& out, uint16_t (&outOepCode)[10], const wchar
 THGameID ParseExeName(const wchar_t* name, size_t name_len) {
     if (t_str_compare_nocase(name, name_len, COUNTED(L"th06nc.exe"))) {
         return ID_TH06NC;
+    }
+    if (t_str_compare_nocase(name, name_len, COUNTED(L"th06c.exe"))) {
+        return ID_TH06C;
     }
     if (t_str_compare_nocase(name, name_len, COUNTED(L"東方紅魔郷.exe"))) {
         return ID_TH06;

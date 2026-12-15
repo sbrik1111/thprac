@@ -1,8 +1,13 @@
 #include "thprac_games.h"
 #include "thprac_utils.h"
+#include "thprac_practice_tools.h"
 
 #include <algorithm>
+#include <array>
+#include <intrin.h>
+#include <map>
 #include <numeric>
+#include <time.h>
 
 namespace THPrac {
 namespace TH12 {
@@ -163,6 +168,11 @@ namespace TH12 {
     };
     THPracParam thPracParam {};
 
+    namespace Tools {
+        extern bool autoRetry, retryOnClear, autoSaveReplay, replayRewind;
+        void SaveOptions();
+    }
+
     class THGuiPrac : public Gui::GameGuiWnd {
         THGuiPrac() noexcept
         {
@@ -196,14 +206,23 @@ namespace TH12 {
                 SetFade(0.8f, 0.1f);
                 Close();
                 *mNavFocus = 0;
-
-                // Fill Param
+                FillParam();
+                break;
+            case 4:
+                Close();
+                *mNavFocus = 0;
+                break;
+            default:
+                break;
+            }
+        }
+        // The practice settings into thPracParam (also used by the pause menu's retry).
+        void FillParam()
+        {
                 thPracParam.mode = *mMode;
                 thPracParam.stage = *mStage;
                 thPracParam.section = CalcSection();
                 thPracParam.phase = SpellPhase() ? *mPhase : 0;
-                if (SectionHasDlg(thPracParam.section))
-                    thPracParam.dlg = *mDlg;
 
                 thPracParam.score = *mScore;
                 thPracParam.life = *mLife;
@@ -215,6 +234,8 @@ namespace TH12 {
                 thPracParam.graze = *mGraze;
                 thPracParam.ufo_side = *mUfoSide;
 
+                thPracParam.dlg = SectionHasDlg(thPracParam.section) && *mDlg;
+                thPracParam.ventra_1 = thPracParam.ventra_2 = thPracParam.ventra_3 = 0;
                 if (*mVentra1) {
                     thPracParam.ventra_1 = *mVentra1;
                     if (*mVentra2) {
@@ -224,15 +245,12 @@ namespace TH12 {
                         }
                     }
                 }
-
-                break;
-            case 4:
-                Close();
-                *mNavFocus = 0;
-                break;
-            default:
-                break;
-            }
+        }
+        // The pause menu's settings: the practice menu without mode and stage
+        // (a retry restarts the same stage).
+        void PauseSettings()
+        {
+            PracticeMenu(true);
         }
 
     protected:
@@ -264,7 +282,7 @@ namespace TH12 {
             ImGui::TextUnformatted(S(TH_MENU));
             ImGui::Separator();
 
-            PracticeMenu();
+            PracticeMenu(false);
         }
         const th_glossary_t* SpellPhase()
         {
@@ -276,11 +294,13 @@ namespace TH12 {
             }
             return nullptr;
         }
-        void PracticeMenu()
+        void PracticeMenu(bool pause)
         {
-            mMode();
-            if (mStage())
-                *mSection = *mChapter = 0;
+            if (!pause) {
+                mMode();
+                if (mStage())
+                    *mSection = *mChapter = 0;
+            }
             if (*mMode == 1) {
                 if (mWarp())
                     *mSection = *mChapter = *mPhase = 0;
@@ -310,7 +330,8 @@ namespace TH12 {
                 mScore.RoundDown(10);
             }
 
-            mNavFocus();
+            if (!pause)
+                mNavFocus();
         }
         int CalcSection()
         {
@@ -454,6 +475,17 @@ namespace TH12 {
                 mRepParam.Reset();
         }
 
+        // A replay started from the AutoMiss list (not the game's replay list).
+        void LoadFile(const char* path)
+        {
+            std::string param;
+            mParamStatus = false;
+            if (ReplayLoadParam(mb_to_utf16(path, 932).c_str(), param) && mRepParam.ReadJson(param))
+                mParamStatus = true;
+            else
+                mRepParam.Reset();
+        }
+
         bool mRepStatus = false;
         void State(int state)
         {
@@ -494,6 +526,7 @@ namespace TH12 {
         }
         SINGLETON(THOverlay);
     public:
+        bool Invincible() { return *mMuteki; }
 
     protected:
         virtual void OnLocaleChange() override
@@ -578,6 +611,259 @@ namespace TH12 {
 
     public:
         Gui::GuiHotKey mElBgm { TH_EL_BGM, "F7", VK_F7 };
+    };
+
+    // The pause menu for practice and replays (from the EoSD port): Retry, Exit,
+    // Resume, Settings and the option checkboxes; replays get takeover, 5 seconds
+    // back and the next miss, or a retry from the takeover point once taken over.
+    class THPauseMenu : public Gui::GameGuiWnd {
+        THPauseMenu() noexcept
+        {
+            SetTitle("Pause Menu");
+            SetFade(0.8f, 0.1f);
+            SetSize(384.f, 448.f);
+            SetPos(32.f, 16.f);
+            SetItemWidth(-60);
+            SetStyle(ImGuiStyleVar_WindowRounding, 0.0f);
+            SetStyle(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        }
+        SINGLETON(THPauseMenu);
+    public:
+        enum state {
+            STATE_CLOSE = 0,
+            STATE_RESUME = 1,
+            STATE_EXIT = 2,
+            STATE_RESTART = 3,
+            STATE_OPEN = 4,
+            STATE_TAKEOVER = 5,
+            STATE_BACK = 6,
+            STATE_NEXT_MISS = 7,
+        };
+        enum signal {
+            SIGNAL_NONE = 0,
+            SIGNAL_RESUME = 1,
+            SIGNAL_EXIT = 2,
+            SIGNAL_RESTART = 3,
+            SIGNAL_TAKEOVER = 4,
+            SIGNAL_BACK = 5,
+            SIGNAL_NEXT_MISS = 6,
+        };
+        void SetMode(bool replay, bool takenOver)
+        {
+            replayMode = replay;
+            takenOverMode = takenOver;
+            if (replay)
+                inSettings = false;
+        }
+        // Called on each tick of the game's pause menu.
+        signal PMState()
+        {
+            switch (mState) {
+            case STATE_TAKEOVER:
+                return StateClosing(STATE_TAKEOVER, SIGNAL_TAKEOVER);
+            case STATE_BACK:
+                return StateClosing(STATE_BACK, SIGNAL_BACK);
+            case STATE_NEXT_MISS:
+                return StateClosing(STATE_NEXT_MISS, SIGNAL_NEXT_MISS);
+            case STATE_CLOSE:
+                return StateClose();
+            case STATE_RESUME:
+                return StateClosing(STATE_RESUME, SIGNAL_RESUME);
+            case STATE_EXIT:
+                return StateClosing(STATE_EXIT, SIGNAL_EXIT);
+            case STATE_RESTART:
+                return StateRestart();
+            case STATE_OPEN:
+                return StateOpen();
+            default:
+                return SIGNAL_NONE;
+            }
+        }
+
+    protected:
+        void ResetFocus()
+        {
+            *mNavFocus = 0;
+            *mTakeoverNav = 0;
+            *mRetryTakeoverNav = 0;
+        }
+        signal StateClosing(state s, signal sig)
+        {
+            if (mState != s) {
+                mState = s;
+                mFrameCounter = 0;
+            }
+            if (mFrameCounter == 1) {
+                ResetFocus();
+                inSettings = false;
+                Close();
+            } else if (mFrameCounter >= 10) {
+                StateClose();
+                return sig;
+            }
+            return SIGNAL_NONE;
+        }
+        signal StateRestart()
+        {
+            if (mState != STATE_RESTART) {
+                mState = STATE_RESTART;
+                mFrameCounter = 0;
+            }
+            if (mFrameCounter == 1) {
+                ResetFocus();
+                inSettings = false;
+                if (!replayMode)
+                    THGuiPrac::singleton().FillParam();
+                Close();
+            } else if (mFrameCounter >= 10) {
+                StateClose();
+                return SIGNAL_RESTART;
+            }
+            return SIGNAL_NONE;
+        }
+        signal StateClose()
+        {
+            if (mState != STATE_CLOSE) {
+                mState = STATE_CLOSE;
+                mFrameCounter = 0;
+            }
+            if (mFrameCounter > 5)
+                return StateOpen();
+            return SIGNAL_NONE;
+        }
+        signal StateOpen()
+        {
+            if (mState != STATE_OPEN) {
+                mState = STATE_OPEN;
+                mFrameCounter = 0;
+            }
+            if (mFrameCounter == 1)
+                Open();
+            if (mFrameCounter > 10) {
+                if (Gui::KeyboardInputGetSingle(VK_ESCAPE))
+                    StateClosing(STATE_RESUME, SIGNAL_RESUME);
+                else if (Gui::KeyboardInputGetRaw(0x51))
+                    StateClosing(STATE_EXIT, SIGNAL_EXIT);
+                else if (Gui::KeyboardInputGetRaw(0x52) && (!replayMode || takenOverMode))
+                    StateRestart();
+            }
+            return SIGNAL_NONE;
+        }
+
+        virtual void OnPreUpdate() override
+        {
+            if (mFrameCounter < UINT_MAX)
+                mFrameCounter++;
+        }
+        virtual void OnLocaleChange() override
+        {
+            SetItemWidth(Gui::LocaleGet() == LOCALE_JA_JP ? -65.0f : -60.0f);
+        }
+        // The options are saved to %APPDATA%\thprac\th12-options.txt.
+        // A checkbox for an option; a change is saved at once.
+        static bool OptionCheckBox(Gui::GuiCheckBox& box, bool& value)
+        {
+            *box = value;
+            if (!box())
+                return false;
+            value = *box;
+            Tools::SaveOptions();
+            return true;
+        }
+        void OptionCheckBoxes()
+        {
+            OptionCheckBox(mAutoRetry, Tools::autoRetry);
+            OptionCheckBox(mRetryOnClear, Tools::retryOnClear);
+            OptionCheckBox(mAutoSave, Tools::autoSaveReplay);
+        }
+        virtual void OnContentUpdate() override
+        {
+            if (replayMode) {
+                ImGui::Dummy(ImVec2(10.0f, 140.0f));
+                ImGui::Indent(99.0f);
+                if (!takenOverMode) {
+                    if (mTakeover())
+                        StateClosing(STATE_TAKEOVER, SIGNAL_TAKEOVER);
+                    ImGui::Spacing();
+                    if (mBack())
+                        StateClosing(STATE_BACK, SIGNAL_BACK);
+                    ImGui::Spacing();
+                    if (mNextMiss())
+                        StateClosing(STATE_NEXT_MISS, SIGNAL_NEXT_MISS);
+                } else if (mRetryTakeover())
+                    StateRestart();
+                ImGui::Spacing();
+                if (mReplayExit())
+                    StateClosing(STATE_EXIT, SIGNAL_EXIT);
+                ImGui::Spacing();
+                if (mReplayResume())
+                    StateClosing(STATE_RESUME, SIGNAL_RESUME);
+                if (!takenOverMode) {
+                    ImGui::Spacing();
+                    OptionCheckBox(mReplayRewind, Tools::replayRewind);
+                }
+                ImGui::Unindent();
+                if (takenOverMode)
+                    mRetryTakeoverNav();
+                else
+                    mTakeoverNav();
+                return;
+            }
+            ImGui::Dummy(ImVec2(10.0f, inSettings ? 10.0f : 140.0f));
+            ImGui::Indent(119.0f);
+            if (mRestart())
+                StateRestart();
+            ImGui::Spacing();
+            if (mExit())
+                StateClosing(STATE_EXIT, SIGNAL_EXIT);
+            ImGui::Spacing();
+            if (mResume())
+                StateClosing(STATE_RESUME, SIGNAL_RESUME);
+            ImGui::Spacing();
+            if (mSettings())
+                inSettings = !inSettings;
+            ImGui::Spacing();
+            OptionCheckBoxes();
+            ImGui::Spacing();
+            if (!inSettings) {
+                ImGui::Unindent();
+            } else {
+                ImGui::Unindent(67.0f);
+                THGuiPrac::singleton().PauseSettings();
+                ImGui::Unindent(52.0f);
+            }
+            mNavFocus();
+        }
+
+        state mState = STATE_CLOSE;
+        unsigned int mFrameCounter = 0;
+        bool inSettings = false;
+        bool replayMode = false;
+        bool takenOverMode = false;
+
+        Gui::GuiButton mTakeover { TH06NC_TAKEOVER, 170.0f, 25.0f };
+        Gui::GuiButton mRetryTakeover { TH06NC_REWIND, 170.0f, 25.0f };
+        Gui::GuiButton mBack { TH06NC_REPLAY_BACK, 170.0f, 25.0f };
+        Gui::GuiButton mNextMiss { TH06NC_NEXT_MISS, 170.0f, 25.0f };
+        Gui::GuiButton mReplayExit { TH_EXIT, 170.0f, 25.0f };
+        Gui::GuiButton mReplayResume { TH_RESUME, 170.0f, 25.0f };
+        Gui::GuiNavFocus mTakeoverNav { TH06NC_TAKEOVER, TH06NC_REPLAY_BACK, TH06NC_NEXT_MISS, TH_EXIT, TH_RESUME, TH06NC_REPLAY_REWIND };
+        Gui::GuiNavFocus mRetryTakeoverNav { TH06NC_REWIND, TH_EXIT, TH_RESUME };
+
+        Gui::GuiButton mResume { TH_RESUME, 130.0f, 25.0f };
+        Gui::GuiButton mExit { TH_EXIT, 130.0f, 25.0f };
+        Gui::GuiButton mRestart { TH_RESTART, 130.0f, 25.0f };
+        Gui::GuiButton mSettings { TH_TWEAK, 130.0f, 25.0f };
+        Gui::GuiCheckBox mAutoRetry { TH06NC_AUTO_RETRY };
+        Gui::GuiCheckBox mRetryOnClear { TH06NC_RETRY_ON_CLEAR };
+        Gui::GuiCheckBox mAutoSave { TH06NC_AUTO_SAVE_REPLAY };
+        Gui::GuiCheckBox mReplayRewind { TH06NC_REPLAY_REWIND };
+
+        Gui::GuiNavFocus mNavFocus { TH_RESTART, TH_EXIT, TH_RESUME, TH_TWEAK,
+            TH06NC_AUTO_RETRY, TH06NC_RETRY_ON_CLEAR, TH06NC_AUTO_SAVE_REPLAY,
+            TH_WARP, TH_MID_STAGE, TH_END_STAGE, TH_NONSPELL, TH_SPELL, TH_PHASE, TH_CHAPTER,
+            TH_DLG, TH_SCORE, TH_LIFE, TH_LIFE_FRAGMENT, TH_BOMB, TH_BOMB_FRAGMENT,
+            TH_POWER, TH_VALUE, TH_GRAZE, TH12_UFO_SIDE, TH12_VENTRA_1, TH12_VENTRA_2, TH12_VENTRA_3 };
     };
 
     EHOOK_ST(th12_all_clear_bonus_1, 0x420a9b, 7, {
@@ -1575,10 +1861,18 @@ namespace TH12 {
         #undef NEXT
     }
 
+#include "thprac_th12_tools.inl"
+
     void THTrackerUpdate()
     {
+        uint32_t rate[4];
+        bool rateShown = Tools::TrackerClearRate(rate);
         ImGui::SetNextWindowSize({ 210.0f, 0.0f });
-        ImGui::SetNextWindowPos({ 425.0f, 333.0f });
+        // With the clear rates the tracker grows upwards from the bottom of the playfield.
+        if (rateShown)
+            ImGui::SetNextWindowPos({ 425.0f, 472.0f }, ImGuiCond_Always, { 0.0f, 1.0f });
+        else
+            ImGui::SetNextWindowPos({ 425.0f, 333.0f });
         ImGui::Begin("Tracker", nullptr,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
 
@@ -1629,6 +1923,30 @@ namespace TH12 {
 
         ImGui::EndTable();
 
+        if (rateShown) {
+            ImGui::Separator();
+            ImGui::TextUnformatted(S(TH06NC_TRACKER_CLEARS));
+            if (ImGui::BeginTable("Clear rate", 2)) {
+                const th_glossary_t labels[] = { TH06NC_TRACKER_SESSION, TH06NC_TRACKER_TOTAL };
+                ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed,
+                    std::max(ImGui::CalcTextSize(S(labels[0])).x, ImGui::CalcTextSize(S(labels[1])).x));
+                ImGui::TableSetupColumn("##value");
+                for (int i = 0; i < 2; ++i) {
+                    uint32_t clears = rate[i * 2], attempts = rate[i * 2 + 1];
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(S(labels[i]));
+                    ImGui::TableNextColumn();
+                    if (attempts)
+                        ImGui::Text("%u/%u (%.1f%%)", clears, attempts, 100.0 * clears / attempts);
+                    else
+                        ImGui::Text("%u/%u (-)", clears, attempts);
+                }
+                ImGui::EndTable();
+            }
+        }
+        Tools::trackerTop = ImGui::GetWindowPos().y;
+
         ImGui::End();
     }
 
@@ -1667,6 +1985,10 @@ namespace TH12 {
         }
     })
     EHOOK_DY(th12_everlasting_bgm, 0x454960, 10, {
+        if (Tools::muted) {
+            pCtx->Eip = 0x4549f4;
+            return;
+        }
         int32_t retn_addr = ((int32_t*)pCtx->Esp)[0];
         int32_t bgm_cmd = ((int32_t*)pCtx->Esp)[1];
         int32_t bgm_id = ((int32_t*)pCtx->Esp)[2];
@@ -1709,6 +2031,7 @@ namespace TH12 {
     })
     PATCH_DY(th12_disable_prac_menu_2, 0x44603e, "83c4106690")
     EHOOK_DY(th12_patch_main, 0x40e8df, 1, {
+        Tools::OnStageInit();
         uint32_t stageNum = GetMemContent(STAGE_NUM);
 
         if (stageNum == 1 && !THGuiRep::singleton().mRepStatus && !thPracParam.mode)
@@ -1791,19 +2114,98 @@ namespace TH12 {
         THGuiRep::singleton().State(3);
     })
     EHOOK_DY(th12_update, 0x4625fb, 1, {
+        if (Tools::nested)
+            return; // a tick run again inside the frame
         GameGuiBegin(IMPL_WIN32_DX9, !THAdvOptWnd::singleton().IsOpen());
 
         // Gui components update
+        Gui::KeyboardInputUpdate(VK_ESCAPE);
+        THPauseMenu::singleton().Update();
         THGuiPrac::singleton().Update();
         THGuiRep::singleton().Update();
         THOverlay::singleton().Update();
-        bool drawCursor = THAdvOptWnd::StaticUpdate() || THGuiPrac::singleton().IsOpen();
+        bool drawCursor = THAdvOptWnd::StaticUpdate() || THGuiPrac::singleton().IsOpen() || THPauseMenu::singleton().IsOpen();
 
-        if (tracker_open && player) {
+        bool trackerShown = tracker_open && player;
+        if (trackerShown) {
             THTrackerUpdate();
         }
+        Tools::DrawOverlays(trackerShown);
 
         GameGuiEnd(drawCursor);
+    })
+    // GameThread::OnTick entry: once per tick, before the replay, the player and the enemies.
+    EHOOK_DY(th12_game_tick, 0x422bd0, 1, {
+        Tools::OnPass();
+    })
+    // ReadHardwareInput: the buttons read, before they are stored.
+    EHOOK_DY(th12_raw_input, 0x463202, 6, {
+        uint32_t bits = pCtx->Eax;
+        Tools::OnRawInput(bits);
+        pCtx->Eax = bits;
+    })
+    // ReadHardwareInput: after pressed/released are worked out.
+    EHOOK_DY(th12_input_updated, 0x463220, 7, {
+        Tools::OnInputUpdated();
+    })
+    // Player::Respawn (a miss).
+    EHOOK_DY(th12_respawn, 0x4381e0, 1, {
+        Tools::OnRespawn();
+    })
+    // ReplayManager playback tick: taken over, record live play instead.
+    EHOOK_DY(th12_playback_tick, 0x43c520, 1, {
+        if (Tools::TakenOver()) {
+            *(int32_t*)(pCtx->Ecx + 0x1d0) = -1;
+            pCtx->Eip = 0x43c510;
+        }
+    })
+    // The replay's game speed (fast forward and slow down): normal speed when taken over.
+    EHOOK_DY(th12_playback_speed, 0x43c530, 5, {
+        if (Tools::TakenOver()) {
+            pCtx->Eax = 1;
+            pCtx->Eip = *(DWORD*)pCtx->Esp;
+            pCtx->Esp += 4;
+        }
+    })
+    // Supervisor::PlayStageBgm(mode, track).
+    EHOOK_DY(th12_play_stage_bgm, 0x430150, 7, {
+        auto args = (int32_t*)pCtx->Esp;
+        if (!Tools::NoteBgm(args[1], args[2])) {
+            pCtx->Eax = 0;
+            pCtx->Eip = args[0];
+            pCtx->Esp += 12;
+        }
+    })
+    // PauseMenu::BeginReplayEnd: a replay ran out while ticks are run again silently.
+    EHOOK_DY(th12_replay_end, 0x432850, 1, {
+        if (Tools::muted) {
+            Tools::replayEndHit = true;
+            pCtx->Eip = *(DWORD*)pCtx->Esp;
+            pCtx->Esp += 4;
+        } else
+            Tools::ourPauseMenu = false;
+    })
+    // PauseMenu::OpenPause: our menu instead of the game's.
+    EHOOK_DY(th12_open_pause, 0x4327c1, 3, {
+        if (Tools::WantPauseMenu()) {
+            *(int32_t*)(pCtx->Esi + 0x1e8) = 0;
+            pCtx->Ebx = 3;
+            pCtx->Eip = 0x432801;
+        }
+    })
+    // PauseMenu::Tick: the pause state's handler.
+    EHOOK_DY(th12_pause_tick, 0x432093, 1, {
+        if (Tools::OnPauseTick((uint8_t*)pCtx->Edi))
+            pCtx->Eip = 0x4320a9;
+    })
+    // MainMenu::TickReplayBrowser: the AutoMiss list.
+    EHOOK_DY(th12_replay_browser, 0x4466a0, 1, {
+        auto args = (DWORD*)pCtx->Esp;
+        if (Tools::OnReplayMenu((uint8_t*)args[1])) {
+            pCtx->Eax = 1;
+            pCtx->Eip = args[0];
+            pCtx->Esp += 8;
+        }
     })
     EHOOK_DY(th12_render, 0x462722, 1, {
         GameGuiRender(IMPL_WIN32_DX9);
@@ -1826,6 +2228,8 @@ namespace TH12 {
         THGuiPrac::singleton();
         THGuiRep::singleton();
         THOverlay::singleton();
+        THPauseMenu::singleton();
+        Tools::LoadOptions();
 
         // Hooks
         EnableAllHooks(THMainHook);
@@ -1851,6 +2255,10 @@ namespace TH12 {
 
 void TH12Init()
 {
+    // Before the game allocates anything: game allocations go to the arena
+    // that replay seeking snapshots.
+    TH12::Tools::Arena::Install();
+    TH12::Tools::InstallCalcDetour();
     EnableAllHooks(TH12::THInitHook);
 }
 }

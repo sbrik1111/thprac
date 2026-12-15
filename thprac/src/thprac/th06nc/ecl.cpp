@@ -13,7 +13,20 @@ namespace {
 int warpedFrame{};
 int failureOffset{};
 bool needsBossAssets{};
+// Classic runs the original TH06 scripts: the upstream offsets apply as they are.
+// Sizes and FNV-1a digests of its ecldata1..7, checked before any write.
+constexpr ScriptGuard classicScriptGuards[] = {
+{24562,0xda40420cb0bb2b5fULL},
+{26880,0x7810a44252a91823ULL},
+{33070,0x642a3542469fa05fULL},
+{60796,0x66346a85c62b03c2ULL},
+{30392,0x38ae9d1d3c362e22ULL},
+{30866,0x42c562ceaea71953ULL},
+{59890,0x9f2fb6c1568fe6f3ULL},
+};
+const ScriptGuard& Guard(int stageIndex) { return IsClassic()?classicScriptGuards[stageIndex]:scriptGuards[stageIndex]; }
 int TranslateFrame(int oldTime) {
+    if(IsClassic())return oldTime;
     for(auto& map:frameMap)if(map.stage==thPracParam.stage+1 && map.oldTime>=oldTime)
         return map.newTime+(oldTime-map.oldTime);
     throw std::runtime_error("Missing timeline anchor");
@@ -46,6 +59,17 @@ public:
         int stage=thPracParam.stage+1;
         struct Translated { unsigned char* dest; std::vector<unsigned char> bytes; };
         std::vector<Translated> pending,nativePending;
+        if(IsClassic()) {
+            // Same script layout as upstream TH06: write in place, bounds-checked.
+            auto size=Guard(stage-1).size;
+            if(!nativeWrites.empty())return false;
+            for(auto& write:writes) {
+                if(write.oldOffset<0||size_t(write.oldOffset)+write.bytes.size()>size){failureOffset=write.oldOffset;return false;}
+                pending.push_back({script+write.oldOffset,write.bytes});
+            }
+            for(auto& p:pending)memcpy(p.dest,p.bytes.data(),p.bytes.size());
+            return true;
+        }
         for(auto& write:nativeWrites){
             auto size=scriptGuards[stage-1].size;
             if(write.offset<0 || size_t(write.offset)+12>size || write.part<0)return false;
@@ -119,7 +143,7 @@ bool ApplyEcl() {
     try {
         if(thPracParam.stage<0||thPracParam.stage>6)return false;
         auto script=*reinterpret_cast<const unsigned char**>(imageBase+Rva::EclFile);
-        auto guard=scriptGuards[thPracParam.stage];
+        auto guard=Guard(thPracParam.stage);
         if(!script)return false;
         MEMORY_BASIC_INFORMATION memory{};
         if(!VirtualQuery(script,&memory,sizeof(memory))||memory.State!=MEM_COMMIT||
@@ -131,17 +155,18 @@ bool ApplyEcl() {
             int portion=thPracParam.section%100;
             if(portion<1||portion>PortionCounts[thPracParam.stage]||thPracParam.section/100!=101+thPracParam.stage)return false;
             THStageWarp(ecl,thPracParam.stage+1,portion);
-        } else if(IsAddedSpell(thPracParam.section)){
-            if(thPracParam.stage!=6)return false;
+        } else if(IsExtraAppendedSpell(thPracParam.section)){
+            if(thPracParam.stage!=6||IsClassic())return false;
             ECLNameFix();
             // Use the extra boss's own timeline, beyond the original final
             // card and its unlock/dialogue branch. Preserve all later phases.
             warpedFrame=8500;
-            constexpr int entries[]={101,106,112};
+            constexpr int entries[]={101,106,112,101}; // The port replaces sub 101.
             ecl.Native(0x12f24,0,2,true,int16_t(37)); // Spawn the normal Flandre base.
             ecl.Native(0x3436,109,12,false,entries[thPracParam.section-FragileWing]);
         } else if(thPracParam.section)THPatch(ecl,static_cast<th_sections_t>(thPracParam.section));
         if(!ecl.Apply())return false;
+        if(thPracParam.section==GenzanmiBow && !InstallGenzanmiBow())return false;
         *reinterpret_cast<int*>(imageBase+Rva::TimelineFrame)=warpedFrame;
         return true;
     } catch(...) {return false;}
@@ -149,6 +174,7 @@ bool ApplyEcl() {
 int EclFailureOffset() { return failureOffset; }
 bool EclNeedsBossAssets() { return needsBossAssets; }
 int NativeTimelineFrame(int stage,int oldTime) {
+    if(IsClassic())return oldTime;
     for(auto& map:frameMap)if(map.stage==stage && map.oldTime>=oldTime)return map.newTime+(oldTime-map.oldTime);
     return oldTime;
 }

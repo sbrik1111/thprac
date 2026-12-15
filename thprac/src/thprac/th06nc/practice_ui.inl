@@ -63,6 +63,7 @@
                 thPracParam.customRank = *mCustomRank;
                 if (thPracParam.section >= TH06_ST4_BOSS1 && thPracParam.section <= TH06_ST4_BOSS7)
                     thPracParam.fakeType = *mFakeShot;
+                thPracParam.bowBgm = thPracParam.section == GenzanmiBow ? *mBowBgm : 0;
                 break;
             case 4:
                 Close();
@@ -92,6 +93,7 @@
                 thPracParam.customRank = *mCustomRank;
                 if (thPracParam.section >= TH06_ST4_BOSS1 && thPracParam.section <= TH06_ST4_BOSS7)
                     thPracParam.fakeType = *mFakeShot;
+                thPracParam.bowBgm = thPracParam.section == GenzanmiBow ? *mBowBgm : 0;
                 break;
             default:
                 break;
@@ -103,6 +105,9 @@
             auto section = CalcSection();
             if (section == TH06_ST7_END_S10) {
                 mPhase(TH_PHASE, TH_SPELL_PHASE1);
+            } else if (section == GenzanmiBow) {
+                mPhase(TH_PHASE, TH_SPELL_PHASE3);
+                mBowBgm();
             }
         }
         void PracticeMenu(Gui::GuiNavFocus& nav_focus)
@@ -152,17 +157,17 @@
             switch (Gui::LocaleGet()) {
             case LOCALE_ZH_CN:
                 SetSize(330.f, 390.f);
-                SetPos(260.f, 65.f);
+                SetPos(GameLeft() + 260.f, 65.f);
                 SetItemWidth(-60.0f);
                 break;
             case LOCALE_EN_US:
                 SetSize(370.f, 375.f);
-                SetPos(240.f, 75.f);
+                SetPos(GameLeft() + 240.f, 75.f);
                 SetItemWidth(-60.0f);
                 break;
             case LOCALE_JA_JP:
                 SetSize(330.f, 390.f);
-                SetPos(260.f, 65.f);
+                SetPos(GameLeft() + 260.f, 65.f);
                 SetItemWidth(-65.0f);
                 break;
             default:
@@ -264,6 +269,8 @@
         Gui::GuiCombo mSection { TH_MODE };
         Gui::GuiCombo mPhase { TH_PHASE };
         Gui::GuiCheckBox mDlg { TH_DLG };
+        // Kept across selections, so a retry from the menu keeps the choice.
+        Gui::GuiCombo mBowBgm { TH06NC_BOW_BGM, TH06NC_BOW_BGM_SELECT };
 
         Gui::GuiSlider<int, ImGuiDataType_S32> mChapter { TH_CHAPTER, 0, 0 };
         Gui::GuiDrag<int, ImGuiDataType_S32> mFrame { TH_FRAME, 0, 32766 };
@@ -279,7 +286,7 @@
         Gui::GuiCombo mFakeShot { TH06_FS, TH06_TYPE_SELECT };
 
         Gui::GuiNavFocus mNavFocus { TH_STAGE, TH_MODE, TH_WARP, TH_FRAME,
-            TH_MID_STAGE, TH_END_STAGE, TH_NONSPELL, TH_SPELL, TH_PHASE, TH_CHAPTER,
+            TH_MID_STAGE, TH_END_STAGE, TH_NONSPELL, TH_SPELL, TH_PHASE, TH06NC_BOW_BGM, TH_CHAPTER,
             TH_LIFE, TH_BOMB, TH_SCORE, TH_POWER, TH_GRAZE, TH_POINT,
             TH06_RANK, TH06NC_CUSTOM_RANK, TH06_FS };
 

@@ -35,7 +35,33 @@
       "TH06NC_UPSTREAM": [ "原版 thprac 项目", "Upstream thprac", "元の thprac プロジェクト" ],
       "TH06NC_MANUAL_UPDATES": [ "更新请打开本分支的 GitHub Releases，下载新版 EXE，关闭游戏和启动器后替换。", "For updates, open this fork's GitHub Releases, download the new EXE, and replace it after closing the game and launcher.", "更新はこのフォークの GitHub Releases から新しい EXE を入手し、ゲームとランチャーを終了してから置き換えてください。" ],
       "TH06NC_OPEN_LINK_ERROR": [ "无法打开浏览器，请手动访问：", "Could not open the browser. Please visit:", "ブラウザーを開けません。次の URL にアクセスしてください：" ],
-      "TH06NC_INSTALL_DIRECTORY_ERROR": [ "未找到 Steam 登记的新典安装目录。请确认游戏已安装。", "Could not find New Classic's installation directory registered by Steam. Please make sure the game is installed.", "Steamに登録された新典のインストール先が見つかりません。ゲームがインストールされているか確認してください。" ],
+      "TH06NC_TRACKER_CLEARS": [ "突破（无Miss无Bomb）", "Clears (no miss/bomb)", "突破（ノーミスノーボム）" ],
+      "TH06NC_TRACKER_SESSION": [ "本次", "Session", "今回" ],
+      "TH06NC_TRACKER_TOTAL": [ "累计", "Total", "累計" ],
+      "TH06NC_AUTO_RETRY": [ "被弹后立即重开", "Retry on hit", "被弾したらすぐリトライ" ],
+      "TH06NC_RETRY_ON_CLEAR": [ "突破选段后重开", "Retry on section clear", "区間を突破したらリトライ" ],
+      "TH06NC_AUTO_SAVE_REPLAY": [ "被弹时自动保存录像", "Save replay on miss", "被弾したらリプレイを自動保存" ],
+      "TH06NC_AUTO_SAVED": [ "已自动保存录像", "Replay saved", "リプレイを自動保存しました" ],
+      "TH06NC_AUTO_SAVE_FAILED": [ "录像保存失败", "Could not save the replay", "リプレイを保存できませんでした" ],
+      "TH06NC_AUTOMISS_HINT": [ "[低速键] AutoMiss（被弹录像）", "[Focus] AutoMiss (miss replays)", "[低速ボタン] AutoMiss（被弾リプレイ）" ],
+      "TH06NC_AUTOMISS_TITLE": [ "AutoMiss - 被弹录像", "AutoMiss - Miss replays", "AutoMiss - 被弾リプレイ" ],
+      "TH06NC_AUTOMISS_KEYS": [ "↑↓ 选择  Z 播放  → 删除  X/低速 返回", "Up/Down select  Z play  Right delete  X/Focus back", "↑↓ 選択  Z 再生  → 削除  X/低速 戻る" ],
+      "TH06NC_AUTOMISS_DELETE_KEYS": [ "Z 删除  ← 返回", "Z delete  Left back", "Z 削除  ← 戻る" ],
+      "TH06NC_AUTOMISS_DELETE_CONFIRM": [ "再按一次 Z 删除  X 取消", "Press Z again to delete  X cancel", "もう一度 Z で削除  X キャンセル" ],
+      "TH06NC_AUTOMISS_DELETE": [ "删除", "Delete", "削除" ],
+      "TH06NC_AUTOMISS_DELETE_SURE": [ "确定？", "Sure?", "本当に？" ],
+      "TH06NC_AUTOMISS_EMPTY": [ "还没有被弹录像。在暂停菜单中开启“被弹时自动保存录像”。", "No miss replays yet. Enable \"Save replay on miss\" in the pause menu.", "被弾リプレイはまだありません。ポーズメニューで「被弾したらリプレイを自動保存」をオンにしてください。" ],
+      "TH06NC_AUTOMISS_FROM_START": [ "从头开始", "From start", "最初から" ],
+      "TH06NC_TAKEOVER": [ "从此处接管操作", "Take over here", "ここから操作" ],
+      "TH06NC_REPLAY_BACK": [ "后退 5 秒", "Back 5 seconds", "5秒戻る" ],
+      "TH06NC_NEXT_MISS": [ "跳到下次被弹前 5 秒", "5 s before next miss", "次の被弾の5秒前へ" ],
+      "TH06NC_NO_NEXT_MISS": [ "之后没有被弹", "No more misses ahead", "この先に被弾はありません" ],
+      "TH06NC_REPLAY_REWIND": [ "按住射击键＋对话跳过键倒带（仅录像）", "Hold Shot + Skip to rewind (replays only)", "ショット＋会話スキップ長押しで巻き戻し（リプレイのみ）" ],
+      "TH06NC_REPLAY_REWINDING": [ "<< 倒带中", "<< Rewinding", "<< 巻き戻し中" ],
+      "TH06NC_REPLAY_REWIND_START": [ "<< 已到本关开头", "<< Start of this stage", "<< このステージの最初" ],
+      "TH06NC_REWIND": [ "从接管点重来", "Retry from takeover", "同じ地点からやり直し" ],
+      "TH06NC_TAKEOVER_ACTIVE": [ "录像接管中（暂停可重来）", "Playing from replay (pause to retry)", "リプレイから操作中（ポーズでやり直し）" ],
+      "TH06NC_INSTALL_DIRECTORY_ERROR": [ "未找到 Steam 登记的游戏安装目录。请确认游戏已安装。", "Could not find the game's installation directory registered by Steam. Please make sure the game is installed.", "Steamに登録されたゲームのインストール先が見つかりません。ゲームがインストールされているか確認してください。" ],
       "THPRAC_LAUNCHER_CHECKING_UPDATE": [ "thprac - 东方游戏启动器 // 检查更新中...", "thprac - Touhou Game Launcher // Checking for updates...", "thprac - 東方ゲームランチャー // 更新を確認中..." ],
 
       "THPRAC_THCRAP_NOTYET": [ "尚未设置thcrap的路径。", "thcrap location not yet specified.", "thcrapの場所はまだ指定されていません。" ],
@@ -320,6 +346,8 @@
       "THPRAC_GAMEROLL_TH185": [ "弹幕狂们的黑市", "th185", "バレットフィリア達の闇市場" ],
       "THPRAC_GAMEROLL_TH19": [ "兽王园", "th19", "獣王園" ],
       "THPRAC_GAMEROLL_TH20": [ "锦上京", "th20", "錦上京" ],
+      "THPRAC_GAMEROLL_TH06NC": [ "红魔乡 新典", "th06nc", "紅魔郷 NC" ],
+      "THPRAC_GAMEROLL_TH06C": [ "红魔乡 Classic", "th06c", "紅魔郷 Classic" ],
 
       "THPRAC_GAMEROLL_TH02_SHOTTYPES": [ "灵梦A\\0灵梦B\\0灵梦C\\0\\0", "Reimu A\\0Reimu B\\0Reimu C\\0\\0", "靈梦A\\0靈梦B\\0靈梦C\\0\\0" ],
       "THPRAC_GAMEROLL_TH03_SHOTTYPES": [
@@ -608,6 +636,11 @@
         "TH06NC Touhou Koumakyou: New Classic - the Embodiment of Scarlet Devil",
         "TH06NC 東方紅魔郷：New Classic　～ the Embodiment of Scarlet Devil."
       ],
+      "TH06C_TITLE": [
+        "TH06C 东方红魔乡：Classic　～ the Embodiment of Scarlet Devil.",
+        "TH06C Touhou Koumakyou: Classic - the Embodiment of Scarlet Devil",
+        "TH06C 東方紅魔郷：Classic　～ the Embodiment of Scarlet Devil."
+      ],
       "TH20_TITLE": [
         "TH20 东方锦上京　～ Fossilized Wonders.",
         "TH20 Fossilized Wonders",
@@ -652,7 +685,9 @@
         "THPRAC_GAMEROLL_TH17",
         "THPRAC_GAMEROLL_TH18",
         "THPRAC_GAMEROLL_TH19",
-        "THPRAC_GAMEROLL_TH20"
+        "THPRAC_GAMEROLL_TH20",
+        "THPRAC_GAMEROLL_TH06NC",
+        "THPRAC_GAMEROLL_TH06C"
       ],
       "THPRAC_GAMEROLL_SPINOFF_SHMUP": [
         "THPRAC_GAMEROLL_ALCOSTG",
@@ -1064,10 +1099,21 @@
       "TH06_MARISA_B": [ "魔B", "Marisa B", "恋符" ],
       "TH06_RANK": [ "Rank", "Rank", "ランク" ],
       "TH06_RANKLOCK": [ "锁Rank", "Rank Lock", "ランクを固定する" ],
+      "TH06_PORTED_SPELLS": [ "启用改造符卡", "Enable modded spell cards", "改造スペカを有効にする" ],
       "TH06NC_CUSTOM_RANK": [ "自定义 Rank", "Custom Rank", "ランクを指定する" ],
       "TH06NC_FRAGILE_WING": [ "咒弹「Fragile Wing」", "Cursed Barrage ｢Fragile Wing｣", "呪弾「フラジャイルウィング」" ],
       "TH06NC_CREEPING_BLOODSTAIN": [ "咒弹「伏行之血痕」", "Cursed Barrage ｢Creeping Bloodstain｣", "呪弾「這い寄る血痕」" ],
       "TH06NC_DANMAKU_HEART": [ "「弹幕的心脏」", "｢Danmaku Heart｣", "「弾幕の心臓」" ],
+      "TH06NC_GENZANMI_BOW": [ "恨弓「源三位赖政之弓」（星莲船）", "Grudge Bow ｢The Bow of Genzanmi Yorimasa｣ (UFO)", "恨弓「源三位頼政の弓」（星蓮船）" ],
+      "TH06_HSIFS_CHERRY_BLOSSOM": [ "「里·Breezy Cherry Blossom」（天空璋）", "｢Hidden Breezy Cherry Blossom｣ (HSiFS)", "「裏・ブリージーチェリーブロッサム」（天空璋）" ],
+      "TH06_HSIFS_SUMMER_ICE": [ "「里·Perfect Summer Ice」（天空璋）", "｢Hidden Perfect Summer Ice｣ (HSiFS)", "「裏・パーフェクトサマーアイス」（天空璋）" ],
+      "TH06_NC_FRAGILE_WING": [ "咒弹「Fragile Wing」（New Classic）", "Cursed Barrage ｢Fragile Wing｣ (New Classic)", "呪弾「フラジャイルウィング」（New Classic）" ],
+      "TH06_NC_CREEPING_BLOODSTAIN": [ "咒弹「伏行之血痕」（New Classic）", "Cursed Barrage ｢Creeping Bloodstain｣ (New Classic)", "呪弾「這い寄る血痕」（New Classic）" ],
+      "TH06_NC_DANMAKU_HEART": [ "「弹幕的心脏」（New Classic）", "｢Danmaku Heart｣ (New Classic)", "「弾幕の心臓」（New Classic）" ],
+      "TH06_ISC_FITFUL_NIGHTMARE": [ "「Fitful Nightmare」（弹幕天邪鬼）", "｢Fitful Nightmare｣ (ISC)", "「フィットフルナイトメア」（弾幕アマノジャク）" ],
+      "TH06NC_BOW_BGM": [ "BGM", "BGM", "BGM" ],
+      "TH06NC_BGM_OWEN": [ "U.N.欧文就是她吗？", "U.N. Owen Was Her?", "U.N.オーエンは彼女なのか？" ],
+      "TH06NC_BGM_SCARLET_DEVIL": [ "斯卡雷特恶魔姗姗来迟", "The Scarlet Devil Appears Late", "スカーレットデビルは遅れて顕れる" ],
       "TH06NC_ECLDATA4_SUB42_0": ["火符「火神之光」", "Fire Sign ｢Agni Shine｣", "火符「アグニシャイン」"],
       "TH06NC_ECLDATA4_SUB43_0": ["火符「火神之光 上级」", "Fire Sign ｢Greater Agni Shine｣", "火符「アグニシャイン上級」"],
       "TH06NC_ECLDATA4_SUB44_0": ["火符「火神之光辉」", "Fire Sign ｢Agni Radiance｣", "火符「アグニレイディアンス」"],
@@ -1824,6 +1870,10 @@
     },
 
     "groups": {
+      "TH06NC_BOW_BGM_SELECT": [
+        "TH06NC_BGM_OWEN",
+        "TH06NC_BGM_SCARLET_DEVIL"
+      ],
       "TH06_TYPE_SELECT": [
         "TH06_NONE",
         "TH06_REIMU_A",

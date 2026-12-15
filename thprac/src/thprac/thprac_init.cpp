@@ -81,7 +81,7 @@ RUN_GAME_STATUS TryRunGame(const wchar_t* exeFn, wchar_t* cmdLine, uint32_t flag
         }
     }
 
-    if (knownGame.ver->gameId == ID_TH06NC) return LaunchTH06NC((flags & RUN_FLAG_THPRAC) != 0) ? RUN_GAME_SUCCESS : RUN_GAME_FAILURE;
+    if (IsTH06X64(knownGame.ver->gameId)) return LaunchTH06NC((flags & RUN_FLAG_THPRAC) != 0, 0, false, knownGame.ver->gameId == ID_TH06C) ? RUN_GAME_SUCCESS : RUN_GAME_FAILURE;
     auto* ver = knownGame.ver;
     if (!ver->has_oilp) {
         flags &= ~RUN_FLAG_OILP;
@@ -196,7 +196,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, [[maybe_unused]] HINSTANCE hPrevInstanc
     log_init(true, gSettings.console);
 
     if (gSettings.thprac_admin_rights && !PrivilegeCheck()) {
-        ShellExecuteW(NULL, L"runas", CurrentPeb()->ProcessParameters->ImagePathName.Buffer, pCmdLine, old_working_dir, nCmdShow);
+        // The elevated copy takes over; without this, both copies open a launcher window.
+        // If elevation is declined or fails, keep running without it.
+        if ((INT_PTR)ShellExecuteW(NULL, L"runas", CurrentPeb()->ProcessParameters->ImagePathName.Buffer, pCmdLine, old_working_dir, nCmdShow) > 32)
+            return 0;
     }
     
     GetCurrentDirectoryW(MAX_PATH, old_working_dir);

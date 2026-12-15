@@ -1,5 +1,6 @@
 #pragma once
 #include "sections.h"
+#include "addresses.h"
 #include "thprac_locale_def.h"
 #include <algorithm>
 #include <iterator>
@@ -9,11 +10,11 @@ namespace THPrac::TH06NC {
 // Runtime IDs 71-73 are already used in NC replays. The upstream name table
 // uses those indices for stage-four shot variants, so UI labels need their own IDs.
 inline constexpr int OriginalSectionNameCount = int(std::size(TH06::th_sections_str[0][0]));
-inline constexpr int SectionNameCount = OriginalSectionNameCount + 3;
+inline constexpr int SectionNameCount = OriginalSectionNameCount + 4;
 
 struct SectionMenu {
-    std::array<int, std::size(TH06::th_sections_cba[0][0]) + 3> values{};
-    std::array<int, std::size(TH06::th_sections_cba[0][0]) + 3> labels{};
+    std::array<int, std::size(TH06::th_sections_cba[0][0]) + 4> values{};
+    std::array<int, std::size(TH06::th_sections_cba[0][0]) + 4> labels{};
     int count = 0;
 
     void Normalize(int& selection, const char* const* names) const {
@@ -39,8 +40,9 @@ inline SectionMenu BuildSectionMenu(int stage, int warp, int shot, int fakeShot)
     };
     if (warp <= 3) append(TH06::th_sections_cba[stage][warp - 2], TH06::th_sections_cba[labelStage][warp - 2]);
     else append(TH06::th_sections_cbt[stage][warp - 4], TH06::th_sections_cbt[labelStage][warp - 4]);
-    if (stage == 6 && (warp == 3 || warp == 5)) {
-        for (int i = 0; i < 3; ++i) {
+    // NC's three added Extra spells and the UFO port exist only in New Classic.
+    if (stage == 6 && (warp == 3 || warp == 5) && !IsClassic()) {
+        for (int i = 0; i < 4; ++i) {
             menu.values[menu.count] = FragileWing + i;
             menu.labels[menu.count++] = OriginalSectionNameCount + i;
         }

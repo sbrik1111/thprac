@@ -21,6 +21,7 @@ namespace THPrac::TH06NC {
         int32_t fakeType;
 
         bool dlg;
+        int32_t bowBgm;
 
         bool _playLock;
         void Reset()
@@ -39,6 +40,7 @@ namespace THPrac::TH06NC {
             customRank = false;
             fakeType = 0;
             dlg = false;
+            bowBgm = 0;
             frame = 0;
         }
     };

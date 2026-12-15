@@ -11432,7 +11432,7 @@ inline constexpr ScriptGuard scriptGuards[] = {
 {29460,0x1fd8ee440fe3914fULL},
 {38436,0x682c17c36ae292c0ULL},
 {70296,0xb6684fd0d19b3c17ULL},
-{35672,0xfccaa8df2ae9af13ULL},
+{35672,0x939af970a7cef10bULL},
 {38436,0x3b8997b65da45f99ULL},
 {77684,0x0b71ce672b8c6fb9ULL},
 };

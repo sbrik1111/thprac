@@ -198,6 +198,15 @@ LauncherGame gamesAll[ID_TH_MAX - 1] = {
         .shot_columns = 2,
     },
     {
+        .id = ID_TH06C,
+        .title = TH06C_TITLE,
+        .versions = gGameVersions + VER_TH06C,
+        .ver_count = 1,
+        .steamId = 4924840,
+        .shots = THPRAC_GAMEROLL_TH06_SHOTTYPES,
+        .shot_columns = 2,
+    },
+    {
         .id = ID_ALCOSTG,
         .title = ALCOSTG_TITLE,
         .versions = gGameVersions + VER_ALCOSTG,
@@ -380,7 +389,7 @@ static bool LauncherRunGame(LauncherState* state, THGameID game, LauncherInstanc
     case LAUNCH_NOTHING:
         break;
     }
-    if (game == ID_TH06NC) return LaunchTH06NC(inst->apply_thprac, 0, inst->low_latency);
+    if (IsTH06X64(game)) return LaunchTH06NC(inst->apply_thprac, 0, inst->low_latency, game == ID_TH06C);
     if (inst->type != TYPE_THCRAP) {
         if (inst->type != TYPE_STEAM) {
             uint32_t flags = RUN_FLAG_SKIP_IDENTIFY;
@@ -458,7 +467,7 @@ static void InitLauncherGame(LauncherState* state, LauncherGame* game, yyjson_va
 
         ver = game->versions + ver_off;
         bool apply_thprac = false;
-        if (ver->initFunc || game->id == ID_TH06NC) {
+        if (ver->initFunc || IsTH06X64(game->id)) {
             switch (state->settings.apply_thprac_default) {
             case APPLY_THPRAC_KEEP_STATE:
                 yyjson_eval_numeric(yyjson_obj_get(cur, "apply_thprac"), &apply_thprac);
@@ -481,7 +490,7 @@ static void InitLauncherGame(LauncherState* state, LauncherGame* game, yyjson_va
             .allow_oilp = game->versions[ver_off].has_oilp,
             .allow_vpatch = game->versions[ver_off].has_vpatch,
         };
-        if(game->id == ID_TH06NC)
+        if(IsTH06X64(game->id))
             yyjson_eval_numeric(yyjson_obj_get(cur, "low_latency"), &instances[valid_insts_count].low_latency);
         valid_insts_count++;
     }
@@ -494,7 +503,7 @@ static void InitLauncherGame(LauncherState* state, LauncherGame* game, yyjson_va
     game->inst_count = valid_insts_count;
     game->instances = instances;
     yyjson_eval_numeric(yyjson_obj_get(json, "default_launch"), &game->default_launch);
-    if (game->id == ID_TH06NC) {
+    if (IsTH06X64(game->id)) {
         yyjson_eval_numeric(yyjson_obj_get(json, "launch_options_seen"), &game->nc_launch_options_seen);
         // Older NC versions selected the Steam instance for direct launch
         // automatically. Show its newly available launch options once.
@@ -503,11 +512,12 @@ static void InitLauncherGame(LauncherState* state, LauncherGame* game, yyjson_va
 }
 
 static void EnsureNCSteamInstance() {
-    for (auto& game : games) if (game.id == ID_TH06NC && !game.instances) {
+    for (auto& game : games) if (IsTH06X64(game.id) && !game.instances) {
         auto* instance = static_cast<LauncherInstance*>(calloc(1, sizeof(LauncherInstance)));
         if (!instance) return;
-        instance->path = _strdup("steam://rungameid/4659620");
-        instance->name = _strdup("Steam - th06nc 1.03");
+        const bool classic = game.id == ID_TH06C;
+        instance->path = _strdup(classic ? "steam://rungameid/4924840" : "steam://rungameid/4659620");
+        instance->name = _strdup(classic ? "Steam - th06c" : "Steam - th06nc 1.03");
         instance->type = TYPE_STEAM;
         instance->apply_thprac = true;
         game.instances = instance;
@@ -545,7 +555,7 @@ void SaveGamesJson() {
     for (const auto& game : games) {
         yyjson_mut_val* obj = yyjson_mut_obj_add_obj(doc, root, gThGameStrs[game.id]);
         yyjson_mut_obj_add_sint(doc, obj, "default_launch", game.default_launch);
-        if (game.id == ID_TH06NC)
+        if (IsTH06X64(game.id))
             yyjson_mut_obj_add_bool(doc, obj, "launch_options_seen", game.nc_launch_options_seen);
 
         yyjson_mut_val* insts = yyjson_mut_obj_add_arr(doc, obj, "instances");
@@ -557,7 +567,7 @@ void SaveGamesJson() {
             yyjson_mut_obj_add_int(doc, inst, "type", game.instances[i].type);
             yyjson_mut_obj_add_str(doc, inst, "path", game.instances[i].path);
             yyjson_mut_obj_add_bool(doc, inst, "apply_thprac", game.instances[i].apply_thprac);
-            if(game.id == ID_TH06NC)
+            if(IsTH06X64(game.id))
                 yyjson_mut_obj_add_bool(doc, inst, "low_latency", game.instances[i].low_latency);
         }
     }
@@ -659,9 +669,10 @@ static unsigned int CountAllInstances() {
     return ret;
 }
 
-static std::wstring NCInstallDirectory() {
+static std::wstring NCInstallDirectory(bool classic) {
     // Steam registers the actual library location, which may be on any drive.
-    constexpr auto key = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 4659620";
+    const auto key = classic ? L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 4924840"
+                             : L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 4659620";
     for (REGSAM view : { KEY_WOW64_64KEY, KEY_WOW64_32KEY }) {
         HKEY installed{};
         if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_QUERY_VALUE | view, &installed) != ERROR_SUCCESS) continue;
@@ -683,7 +694,7 @@ static bool DetailsPage(LauncherState* state) {
     }
 
     auto* game = state->selectedGame;
-    if (game->id == ID_TH06NC) game->nc_launch_options_seen = true;
+    if (IsTH06X64(game->id)) game->nc_launch_options_seen = true;
 
     ImGui::SameLine();
     Gui::TextCentered(S(game->title), ImGui::GetWindowWidth());
@@ -800,7 +811,7 @@ static bool DetailsPage(LauncherState* state) {
     if (inst->type != TYPE_THCRAP) {
         if (ImGui::Button(S(THPRAC_GAMES_OPEN_FOLDER))) {
             std::wstring pathW;
-            if (game->id == ID_TH06NC) pathW = NCInstallDirectory();
+            if (IsTH06X64(game->id)) pathW = NCInstallDirectory(game->id == ID_TH06C);
             else {
                 pathW = utf8_to_utf16(inst->path);
                 size_t idx = pathW.rfind(L"\\");
@@ -809,7 +820,7 @@ static bool DetailsPage(LauncherState* state) {
             }
             if (!pathW.empty()) {
                 ShellExecuteW(Gui::ImplWin32GetHwnd(), L"open", pathW.c_str(), nullptr, nullptr, SW_SHOW);
-            } else if (game->id == ID_TH06NC) {
+            } else if (IsTH06X64(game->id)) {
                 MessageBoxW(Gui::ImplWin32GetHwnd(), utf8_to_utf16(S(TH06NC_INSTALL_DIRECTORY_ERROR)).c_str(), L"thprac", MB_ICONERROR);
             }
         }
@@ -827,7 +838,7 @@ static bool DetailsPage(LauncherState* state) {
         ShellExecuteExW(&se);
     }
     ImGui::SameLine();
-    if (game->id != ID_TH06NC && ImGui::Button(S(THPRAC_GAMES_LAUNCH_CUSTOM))) {
+    if (!IsTH06X64(game->id) && ImGui::Button(S(THPRAC_GAMES_LAUNCH_CUSTOM))) {
         if (inst->type != TYPE_THCRAP) {
             std::wstring pathW = utf8_to_utf16(inst->path);
             size_t idx = pathW.rfind(L"\\");
@@ -843,7 +854,7 @@ static bool DetailsPage(LauncherState* state) {
 
     auto* ver = game->versions + inst->ver;
 
-    if (ver->initFunc || game->id == ID_TH06NC) {
+    if (ver->initFunc || IsTH06X64(game->id)) {
         ImGui::Checkbox(S(THPRAC_GAMES_APPLY_THPRAC), &inst->apply_thprac);
         ImGui::SameLine();
     }
@@ -859,7 +870,7 @@ static bool DetailsPage(LauncherState* state) {
     ImGui::SameLine();
     Gui::HelpMarker(S(THPRAC_GAMES_DEFAULT_LAUNCH_DESC));
 
-    if(game->id == ID_TH06NC) {
+    if(IsTH06X64(game->id)) {
         ImGui::Checkbox(S(THPRAC_GAMES_LOW_LATENCY), &inst->low_latency);
         ImGui::SameLine();
         Gui::HelpMarker(S(THPRAC_GAMES_LOW_LATENCY_DESC));
@@ -1244,7 +1255,7 @@ static void ScanAddInstances(LauncherGame* game, FoundGame* found, size_t found_
         inst.path = _strdup(found[found_idx].path);
         inst.type = found[found_idx].info.type;
         inst.ver = (uint8_t)(found[found_idx].info.ver - game->versions);
-        inst.apply_thprac = (found[found_idx].info.ver->initFunc || game->id == ID_TH06NC) && apply_thprac;
+        inst.apply_thprac = (found[found_idx].info.ver->initFunc || IsTH06X64(game->id)) && apply_thprac;
 
         inst_idx++;
     }
@@ -1491,7 +1502,7 @@ static inline void GamesList(LauncherState* state, LauncherGame* games_param, si
             ImGui::BeginDisabled();
         }
         if (ImGui::Selectable(S(game.title))) {
-            if (game.id == ID_TH06NC && !game.nc_launch_options_seen) {
+            if (IsTH06X64(game.id) && !game.nc_launch_options_seen) {
                 state->selectedGame = &game;
             } else if (game.default_launch != -1) {
                 LauncherRunGame(state, game.id, game.instances + game.default_launch);

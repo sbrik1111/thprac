@@ -4,6 +4,7 @@
 #include <shellapi.h>
 namespace {
 Shared* shared{}; HANDLE mapping{},mutex{}; DWORD targetPid{};
+int variant=0; // 0 = New Classic (th06nc.exe), 1 = Classic (th06c.exe)
 void failure(const std::wstring& text) { MessageBoxW(nullptr,text.c_str(),L"thprac - th06nc",MB_ICONERROR); }
 void disconnect() { if(shared)UnmapViewOfFile(shared);if(mapping)CloseHandle(mapping);if(mutex)CloseHandle(mutex);shared=nullptr;mapping=nullptr;mutex=nullptr;targetPid=0; }
 const wchar_t* localized(int language,const wchar_t* zh,const wchar_t* en,const wchar_t* ja) {
@@ -33,7 +34,7 @@ bool attach(DWORD pid,const LaunchOptions& options) {
     if(!process){failure(L"无法打开游戏进程，错误 "+std::to_wstring(GetLastError()));return false;}
     wchar_t path[32768];DWORD length=32768;
     if(!QueryFullProcessImageNameW(process,0,path,&length)||!supportedFile(path)){
-      CloseHandle(process);failure(L"EXE 的 SHA-256 与本地已核对的 th06nc 1.03 不一致，未注入。");return false;}
+      CloseHandle(process);failure(L"EXE 的 SHA-256 与本地已核对的新典 1.03 或 Classic 不一致，未注入。");return false;}
     mapping=OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,mapName(pid).c_str());
     LaunchMapping launch;
     if(!mapping) {
@@ -85,7 +86,7 @@ bool attach(DWORD pid,const LaunchOptions& options) {
 }
 DWORD findGame() {
     HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);PROCESSENTRY32W entry{sizeof(entry)};DWORD pid=0;
-    if(Process32FirstW(snapshot,&entry))do{if(_wcsicmp(entry.szExeFile,L"th06nc.exe")==0){if(pid){pid=0;break;}pid=entry.th32ProcessID;}}while(Process32NextW(snapshot,&entry));
+    if(Process32FirstW(snapshot,&entry))do{if(_wcsicmp(entry.szExeFile,GameExeNames[variant])==0){if(pid){pid=0;break;}pid=entry.th32ProcessID;}}while(Process32NextW(snapshot,&entry));
     CloseHandle(snapshot);return pid;
 }
 }
@@ -97,6 +98,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,LPWSTR,int) {
  for(int i=1;i<argc;++i) {
    if(std::wstring(argv[i])==L"--attach"&&i+1<argc)pid=wcstoul(argv[++i],nullptr,10);
    else if(std::wstring(argv[i])==L"--steam")launch=true;
+   else if(std::wstring(argv[i])==L"--classic")variant=1;
    else if(std::wstring(argv[i])==L"--low-latency")options.lowLatency=1;
    else if(std::wstring(argv[i])==L"--no-practice")options.practice=0;
    else if(std::wstring(argv[i])==L"--language") {
@@ -110,15 +112,15 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,LPWSTR,int) {
  options.language=language;
  if(launch) {
    if(options.lowLatency && findGame()) {
-     failure(localized(language,L"低延迟选项在启动时生效。请先退出正在运行的新典，再从启动器启动。",
+     failure(localized(language,L"低延迟选项在启动时生效。请先退出正在运行的游戏，再从启动器启动。",
        L"Low latency is a launch option. Close the running game, then launch it again from thprac.",
        L"低遅延モードは起動時に適用されます。起動中のゲームを終了し、thpracから起動し直してください。"));return 5;
    }
-   if(!findGame() && (INT_PTR)ShellExecuteW(nullptr,L"open",L"steam://rungameid/4659620",nullptr,nullptr,SW_SHOWNORMAL)<=32) {failure(L"无法启动 Steam。");return 1;}
+   if(!findGame() && (INT_PTR)ShellExecuteW(nullptr,L"open",SteamLaunchUrls[variant],nullptr,nullptr,SW_SHOWNORMAL)<=32) {failure(L"无法启动 Steam。");return 1;}
    for(int i=0;i<600&&!pid;++i) {pid=findGame();if(!pid)Sleep(100);}
  }
  if(!pid)pid=findGame();
- if(!pid){failure(L"未找到 th06nc 游戏进程。");return 2;}
+ if(!pid){failure(variant?L"未找到 th06c 游戏进程。":L"未找到 th06nc 游戏进程。");return 2;}
  bool ok=attach(pid,options);
  if(ok) {
    auto lock=WaitForSingleObject(mutex,1000);
